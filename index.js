@@ -1,5 +1,5 @@
 const express = require("express");
-const { reply, handleText } = require("./Functions/Messages");
+const { reply, startLoading, handleText } = require("./Functions/Messages");
 const app = express();
 
 const PORT = process.env.PORT || 3000;
@@ -23,9 +23,15 @@ app.post("/webhook", async (req, res) => {
         .filter(
           (event) => event.type === "message" && event.message.type === "text"
         )
-        .map((event) =>
-          reply(event.replyToken, handleText(event.message.text))
-        )
+        .map(async (event) => {
+          // Loading animation only works in 1-on-1 chats (not groups/rooms)
+          if (event.source.type === "user") {
+            await startLoading(event.source.userId);
+          }
+          // `await` so handleText can later fetch real data (sensors, DB, ...)
+          const messages = await handleText(event.message.text);
+          await reply(event.replyToken, messages);
+        })
     );
   } catch (err) {
     console.error(err);
