@@ -188,15 +188,22 @@ async function airStatus() {
   );
 }
 
-// One zone's full reading, e.g. "1st zone" → the zone on the 1st floor.
-async function zoneStatus(description) {
-  const zone = (await getZones()).find((z) => z.description === description);
+/** The zone with the highest score right now (the first one on a tie). */
+const bestScore = (zones) => zones.reduce((best, z) => (!best || z.score > best.score ? z : best), null);
+
+/** The zone on a given floor, e.g. "1st floor". */
+const onFloor = (description) => (zones) => zones.find((z) => z.description === description);
+
+// One zone's full reading: `pick` chooses it from the live zones, `heading` is shown above its floor.
+async function zoneStatus(pick, heading) {
+  const zone = pick(await getZones());
   if (!zone) return NO_DATA;
 
+  const subtitle = [heading, zone.description].filter(Boolean).join(" · ");
   return [
     readingCard({
       title: `${zone.location} · ${zone.zone}`,
-      subtitle: zone.description,
+      subtitle,
       score: zone.score,
       label: zone.label,
       rows: [
@@ -317,9 +324,14 @@ const COMMANDS = [
     run: () => airStatus(),
   },
   {
-    names: ["1st zone", "zone 1", "zone a", "1st floor", "first floor", "โซน 1", "โซน a", "ชั้น 1", "ชั้นหนึ่ง"],
+    names: ["1st zone", "zone 1", "best zone", "โซน 1"],
+    help: "every reading of the zone with the best score",
+    run: () => zoneStatus(bestScore, "Best score"),
+  },
+  {
+    names: ["zone a", "1st floor", "first floor", "โซน a", "ชั้น 1", "ชั้นหนึ่ง"],
     help: "every reading on the 1st floor",
-    run: () => zoneStatus("1st floor"),
+    run: () => zoneStatus(onFloor("1st floor")),
   },
   {
     names: ["report", "best", "รายงาน", "ดีที่สุด"],
